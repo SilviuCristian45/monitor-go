@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documentație — Service Monitor</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/docs.css" />
+</head>
+<body class="docs-body">
+  <!-- Login View (if visiting /docs directly while unauthenticated) -->
+  <main id="login-view" class="auth-shell hidden">
+    <section class="auth-card">
+      <div class="auth-header">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <h1>Service Monitor</h1>
+          <p class="muted">Autentifică-te pentru a citi documentațiile de pe VPS</p>
+        </div>
+      </div>
+
+      <form id="login-form" autocomplete="on">
+        <label class="field">
+          <span>Utilizator</span>
+          <input id="login-user" name="username" type="text" autocomplete="username" required autofocus />
+        </label>
+        <label class="field">
+          <span>Parolă</span>
+          <input id="login-pass" name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block">Deschide documentația</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Docs Application View -->
+  <div id="app-view" class="docs-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-sidebar-toggle" class="btn btn-ghost btn-sm mobile-only" aria-label="Meniu documente" title="Lista de documente">☰</button>
+        <a href="/" class="brand brand-link" title="Înapoi la panoul principal">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Monitor</span>
+        </a>
+        <nav class="top-nav" aria-label="Navigare">
+          <a href="/" class="nav-pill">Servicii</a>
+          <a href="/map" class="nav-pill">Hartă VPS</a>
+          <a href="/docs" class="nav-pill active" aria-current="page">Documentație</a>
+        </nav>
+        <span id="host-badge" class="pill pill-mono hide-sm">—</span>
+        <span id="demo-badge" class="pill pill-warn hidden">DEMO</span>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-raw-toggle" class="btn btn-ghost btn-sm hide-sm" title="Comută între randare frumoasă și sursa brută Markdown" disabled>Sursă .md</button>
+        <button id="btn-copy-md" class="btn btn-ghost btn-sm hide-sm" title="Copiază conținutul Markdown" disabled>Copiază</button>
+        <button id="btn-refresh" class="btn btn-ghost btn-sm" title="Rescanează fișierele .md de pe VPS (R)">Actualizează</button>
+        <button id="btn-logout" class="btn btn-ghost btn-sm" title="Deconectare">Ieșire</button>
+      </div>
+    </header>
+
+    <div class="docs-workspace">
+      <!-- Mobile backdrop -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+      <!-- Left Sidebar: Services & Markdown Files -->
+      <aside id="docs-sidebar" class="docs-sidebar" aria-label="Fișiere documentație">
+        <div class="sidebar-top">
+          <div class="sidebar-search-wrap">
+            <input id="docs-search" type="search" placeholder="Caută document, serviciu... (/)" autocomplete="off" />
+          </div>
+          <div id="docs-stats" class="sidebar-stats mono">Se scanează...</div>
+        </div>
+
+        <nav id="docs-nav" class="docs-nav" aria-label="Documente grupate pe servicii"></nav>
+      </aside>
+
+      <!-- Center: Document Reader -->
+      <main id="docs-main" class="docs-main">
+        <div id="docs-error" class="alert alert-error docs-alert hidden" role="alert"></div>
+
+        <div id="docs-empty" class="docs-empty-state hidden">
+          <div class="empty-icon" aria-hidden="true">📄</div>
+          <h2 id="docs-empty-title">Niciun document selectat</h2>
+          <p id="docs-empty-sub" class="muted">Selectează un fișier Markdown din panoul din stânga pentru a-l vizualiza.</p>
+        </div>
+
+        <div id="doc-article-wrap" class="doc-article-wrap hidden">
+          <!-- Document Header Card -->
+          <header class="doc-hero">
+            <div class="doc-hero-top">
+              <div class="doc-badges">
+                <span id="doc-group-badge" class="pill pill-custom">—</span>
+                <span id="doc-unit-badge" class="pill pill-mono hidden">
+                  <span id="doc-unit-dot" class="mini-dot"></span>
+                  <span id="doc-unit-name"></span>
+                </span>
+                <span id="doc-tasks-badge" class="pill pill-tasks hidden"></span>
+              </div>
+              <button id="doc-path-btn" class="doc-path-pill mono" title="Click pentru a copia calea fișierului">
+                <span id="doc-path-text">—</span>
+              </button>
+            </div>
+
+            <div class="doc-meta-row mono">
+              <span id="doc-meta-file">—</span>
+              <span class="meta-sep">·</span>
+              <span id="doc-meta-size">—</span>
+              <span class="meta-sep">·</span>
+              <span id="doc-meta-readtime">—</span>
+              <span class="meta-sep">·</span>
+              <span id="doc-meta-updated">—</span>
+            </div>
+          </header>
+
+          <!-- Rendered Markdown -->
+          <article id="doc-rendered" class="md-prose"></article>
+
+          <!-- Raw Source View -->
+          <pre id="doc-raw" class="md-raw mono hidden"></pre>
+
+          <!-- Prev / Next Pager -->
+          <nav id="doc-pager" class="doc-pager hidden" aria-label="Navigare între documente">
+            <button id="btn-prev-doc" class="pager-card pager-prev hidden" type="button">
+              <span class="pager-dir">← Anterior</span>
+              <span id="prev-doc-title" class="pager-title">—</span>
+              <span id="prev-doc-sub" class="pager-sub mono">—</span>
+            </button>
+            <button id="btn-next-doc" class="pager-card pager-next hidden" type="button">
+              <span class="pager-dir">Următor →</span>
+              <span id="next-doc-title" class="pager-title">—</span>
+              <span id="next-doc-sub" class="pager-sub mono">—</span>
+            </button>
+          </nav>
+        </div>
+      </main>
+
+      <!-- Right Sidebar: Table of Contents -->
+      <aside id="docs-toc-wrap" class="docs-toc-wrap hidden" aria-label="Cuprins">
+        <div class="toc-inner">
+          <div class="toc-title">Cuprins</div>
+          <nav id="docs-toc" class="toc-list"></nav>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/docs.js" defer></script>
+</body>
+</html>

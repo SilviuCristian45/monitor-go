@@ -1,0 +1,15 @@
+# Configurație locală și credențiale
+.env
+.env.*
+*.env
+!/.env.example
+*.key
+*.pem
+
+# Date generate de aplicație și binare locale
+/data/
+/monitor
+/monitor.exe
+*.test
+*.prof
+/coverage.out

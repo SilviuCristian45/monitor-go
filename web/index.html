@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Service Monitor</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Login View -->
+  <main id="login-view" class="auth-shell hidden">
+    <section class="auth-card">
+      <div class="auth-header">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <h1>Service Monitor</h1>
+          <p class="muted">Acces privat — autentifică-te pentru a continua</p>
+        </div>
+      </div>
+
+      <form id="login-form" autocomplete="on">
+        <label class="field">
+          <span>Utilizator</span>
+          <input id="login-user" name="username" type="text" autocomplete="username" required autofocus />
+        </label>
+        <label class="field">
+          <span>Parolă</span>
+          <input id="login-pass" name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block">Intră în panou</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Dashboard View -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Monitor</span>
+        </div>
+        <nav class="top-nav" aria-label="Navigare">
+          <a href="/" class="nav-pill active" aria-current="page">Servicii</a>
+          <a href="/map" class="nav-pill">Hartă VPS</a>
+          <a href="/docs" class="nav-pill">Documentație</a>
+        </nav>
+        <span id="host-badge" class="pill pill-mono">—</span>
+        <span id="uptime-badge" class="muted small hide-sm">uptime —</span>
+        <span id="demo-badge" class="pill pill-warn hidden">DEMO</span>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-autorefresh" class="btn btn-ghost btn-sm" title="Pornește / oprește actualizarea automată">
+          <span id="autorefresh-dot" class="mini-dot on"></span>
+          <span id="autorefresh-label">Auto 5s</span>
+        </button>
+        <button id="btn-refresh" class="btn btn-ghost btn-sm" title="Actualizează acum (R)">Actualizează</button>
+        <button id="btn-password" class="btn btn-ghost btn-sm" title="Schimbă parola">Parolă</button>
+        <button id="btn-logout" class="btn btn-ghost btn-sm" title="Deconectare">Ieșire</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Resource Strip -->
+      <section class="metrics-grid" aria-label="Resurse sistem">
+        <article class="metric-card">
+          <div class="metric-head">
+            <span class="metric-label">CPU</span>
+            <span id="m-cpu-val" class="metric-value mono">—</span>
+          </div>
+          <div class="bar"><div id="m-cpu-bar" class="bar-fill"></div></div>
+          <div id="m-cpu-sub" class="metric-sub mono">load —</div>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-head">
+            <span class="metric-label">RAM</span>
+            <span id="m-ram-val" class="metric-value mono">—</span>
+          </div>
+          <div class="bar"><div id="m-ram-bar" class="bar-fill"></div></div>
+          <div id="m-ram-sub" class="metric-sub mono">— / — MB</div>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-head">
+            <span class="metric-label">Disk /</span>
+            <span id="m-disk-val" class="metric-value mono">—</span>
+          </div>
+          <div class="bar"><div id="m-disk-bar" class="bar-fill"></div></div>
+          <div id="m-disk-sub" class="metric-sub mono">— / — GB</div>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-head">
+            <span class="metric-label">Servicii</span>
+            <span id="m-svc-val" class="metric-value mono">—</span>
+          </div>
+          <div id="m-svc-sub" class="metric-sub">se încarcă...</div>
+          <div id="m-updated" class="metric-sub mono muted">—</div>
+        </article>
+      </section>
+
+      <!-- Toolbar: Tabs + Search -->
+      <section class="toolbar">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-filter="mine" role="tab">
+            Ale mele <span id="cnt-mine" class="tab-count">0</span>
+          </button>
+          <button class="tab" data-filter="active" role="tab">
+            Active <span id="cnt-active" class="tab-count">0</span>
+          </button>
+          <button class="tab" data-filter="stopped" role="tab">
+            Oprite / Eșuate <span id="cnt-stopped" class="tab-count">0</span>
+          </button>
+          <button class="tab" data-filter="all" role="tab">
+            Toate <span id="cnt-all" class="tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <input id="search-input" type="search" placeholder="Caută serviciu... (apasă /)" autocomplete="off" />
+        </div>
+      </section>
+
+      <div id="overview-error" class="alert alert-error hidden" role="alert"></div>
+
+      <!-- Services List -->
+      <section id="services-list" class="services-list" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <!-- Logs Drawer -->
+  <div id="logs-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="logs-drawer" class="drawer hidden" aria-label="Loguri serviciu">
+    <div class="drawer-header">
+      <div>
+        <h2 id="logs-title" class="mono">—</h2>
+        <p class="muted small">Ultimele intrări din journalctl</p>
+      </div>
+      <button id="logs-close" class="btn btn-ghost btn-sm" aria-label="Închide">✕</button>
+    </div>
+
+    <div class="drawer-controls">
+      <select id="logs-lines" aria-label="Număr linii">
+        <option value="50">50 linii</option>
+        <option value="100" selected>100 linii</option>
+        <option value="250">250 linii</option>
+        <option value="500">500 linii</option>
+      </select>
+      <input id="logs-filter" type="search" placeholder="Filtrează în loguri..." />
+      <button id="logs-refresh" class="btn btn-ghost btn-sm">Reîncarcă</button>
+      <button id="logs-copy" class="btn btn-ghost btn-sm">Copiază</button>
+    </div>
+
+    <pre id="logs-content" class="logs-output mono">Se încarcă...</pre>
+  </aside>
+
+  <!-- Confirm Modal (Critical Services) -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="confirm-title">Confirmare acțiune</h3>
+      <p id="confirm-body" class="muted"></p>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="btn btn-ghost">Anulează</button>
+        <button id="confirm-ok" class="btn btn-danger">Confirmă</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Password Modal -->
+  <div id="password-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Schimbă parola</h3>
+      <p class="muted small">Toate celelalte sesiuni active vor fi deconectate.</p>
+      <form id="password-form">
+        <label class="field">
+          <span>Parola curentă</span>
+          <input id="pw-current" type="password" autocomplete="current-password" required />
+        </label>
+        <label class="field">
+          <span>Parola nouă (min. 8 caractere)</span>
+          <input id="pw-new" type="password" autocomplete="new-password" minlength="8" required />
+        </label>
+        <label class="field">
+          <span>Confirmă parola nouă</span>
+          <input id="pw-confirm" type="password" autocomplete="new-password" minlength="8" required />
+        </label>
+        <div id="pw-error" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button id="pw-cancel" type="button" class="btn btn-ghost">Anulează</button>
+          <button type="submit" class="btn btn-primary">Salvează</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

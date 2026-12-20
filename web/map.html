@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hartă Servicii — Service Monitor</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/map.css" />
+</head>
+<body class="map-body">
+  <!-- Login View (if visiting /map directly while unauthenticated) -->
+  <main id="login-view" class="auth-shell hidden">
+    <section class="auth-card">
+      <div class="auth-header">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <h1>Service Monitor</h1>
+          <p class="muted">Autentifică-te pentru a vedea harta serviciilor VPS</p>
+        </div>
+      </div>
+
+      <form id="login-form" autocomplete="on">
+        <label class="field">
+          <span>Utilizator</span>
+          <input id="login-user" name="username" type="text" autocomplete="username" required autofocus />
+        </label>
+        <label class="field">
+          <span>Parolă</span>
+          <input id="login-pass" name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block">Intră în hartă</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Map Application View -->
+  <div id="app-view" class="map-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="/" class="brand brand-link" title="Înapoi la panoul principal">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Monitor</span>
+        </a>
+        <nav class="top-nav" aria-label="Navigare">
+          <a href="/" class="nav-pill">Servicii</a>
+          <a href="/map" class="nav-pill active" aria-current="page">Hartă VPS</a>
+          <a href="/docs" class="nav-pill">Documentație</a>
+        </nav>
+        <span id="host-badge" class="pill pill-mono">—</span>
+        <span id="demo-badge" class="pill pill-warn hidden">DEMO</span>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-autorefresh" class="btn btn-ghost btn-sm" title="Pornește / oprește actualizarea automată">
+          <span id="autorefresh-dot" class="mini-dot on"></span>
+          <span id="autorefresh-label">Auto 10s</span>
+        </button>
+        <button id="btn-refresh" class="btn btn-ghost btn-sm" title="Actualizează topologia acum (R)">Actualizează</button>
+        <button id="btn-export" class="btn btn-ghost btn-sm hide-sm" title="Descarcă harta ca fișier SVG">Export SVG</button>
+        <button id="btn-logout" class="btn btn-ghost btn-sm" title="Deconectare">Ieșire</button>
+      </div>
+    </header>
+
+    <!-- Controls & Filter Strip -->
+    <section class="map-toolbar" aria-label="Filtre hartă">
+      <div class="map-filters" role="group" aria-label="Categorii">
+        <button class="filter-chip active" data-cat="all">Toate</button>
+        <button class="filter-chip" data-cat="web">Web &amp; Proxy</button>
+        <button class="filter-chip" data-cat="app">Aplicații</button>
+        <button class="filter-chip" data-cat="data">Baze de date</button>
+        <button class="filter-chip" data-cat="ops">Timere &amp; Backup</button>
+        <button class="filter-chip" data-cat="external">Extern</button>
+      </div>
+
+      <div class="map-tools-right">
+        <label class="toggle-chip" title="Include și alte servicii systemd active de sistem">
+          <input id="chk-system" type="checkbox" />
+          <span>Servicii sistem</span>
+        </label>
+
+        <div class="map-search-wrap">
+          <input id="map-search" type="search" placeholder="Caută serviciu, port, domeniu... (/)" autocomplete="off" />
+        </div>
+
+        <div class="map-stats mono hide-md" id="map-stats">
+          <span id="stat-services" class="stat-item">— servicii</span>
+          <span id="stat-edges" class="stat-item">— legături</span>
+          <span id="stat-failed" class="stat-item stat-danger hidden">0 eșuate</span>
+        </div>
+      </div>
+    </section>
+
+    <div id="map-error" class="alert alert-error map-error hidden" role="alert"></div>
+
+    <!-- Main Interactive Graph Workspace -->
+    <div class="map-workspace">
+      <div id="canvas-wrap" class="canvas-wrap">
+        <svg id="graph-svg" class="graph-svg" role="img" aria-label="Harta interconectării serviciilor de pe VPS">
+          <defs>
+            <marker id="arrow-http" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-http" />
+            </marker>
+            <marker id="arrow-proxy" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-proxy" />
+            </marker>
+            <marker id="arrow-ws" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-ws" />
+            </marker>
+            <marker id="arrow-tcp" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-tcp" />
+            </marker>
+            <marker id="arrow-db" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-db" />
+            </marker>
+            <marker id="arrow-storage" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-storage" />
+            </marker>
+            <marker id="arrow-static" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-static" />
+            </marker>
+            <marker id="arrow-timer" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-timer" />
+            </marker>
+            <marker id="arrow-backup" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-backup" />
+            </marker>
+            <marker id="arrow-ssh" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-ssh" />
+            </marker>
+            <marker id="arrow-external" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-external" />
+            </marker>
+            <marker id="arrow-systemd" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 4 L 0 8 z" class="marker-systemd" />
+            </marker>
+          </defs>
+          <g id="viewport-group">
+            <g id="lanes-layer"></g>
+            <g id="edges-layer"></g>
+            <g id="nodes-layer"></g>
+          </g>
+        </svg>
+
+        <div id="map-empty" class="map-empty hidden">
+          Niciun nod nu corespunde filtrului curent.
+        </div>
+
+        <!-- Floating Legend (Bottom Left) -->
+        <aside id="legend-box" class="legend-box" aria-label="Legendă">
+          <div class="legend-head">
+            <span>Legendă</span>
+            <button id="legend-toggle" class="btn-icon" title="Ascunde / arată legenda">−</button>
+          </div>
+          <div id="legend-content" class="legend-content">
+            <div class="legend-section">
+              <div class="legend-item"><span class="l-line l-http"></span>HTTPS / Proxy</div>
+              <div class="legend-item"><span class="l-line l-ws"></span>WebSocket / TCP</div>
+              <div class="legend-item"><span class="l-line l-db"></span>Bază de date / SQLite</div>
+              <div class="legend-item"><span class="l-line l-static"></span>Fișiere statice</div>
+              <div class="legend-item"><span class="l-line l-timer"></span>Timer / Backup</div>
+              <div class="legend-item"><span class="l-line l-ssh"></span>Tunel SSH privat</div>
+              <div class="legend-item"><span class="l-line l-external"></span>API Extern</div>
+            </div>
+            <div class="legend-divider"></div>
+            <div class="legend-section legend-dots">
+              <div class="legend-item"><span class="l-dot st-active"></span>Activ</div>
+              <div class="legend-item"><span class="l-dot st-failed"></span>Eșuat</div>
+              <div class="legend-item"><span class="l-dot st-inactive"></span>Oprit</div>
+              <div class="legend-item"><span class="l-dot st-static"></span>Stocare / Static</div>
+            </div>
+            <div class="legend-hint muted">Trage nodurile pentru rearanjare · Scroll pentru zoom · Click pentru detalii</div>
+          </div>
+        </aside>
+
+        <!-- Floating Zoom Controls (Bottom Right) -->
+        <div class="zoom-controls" aria-label="Control zoom">
+          <button id="btn-zoom-out" class="btn btn-sm" title="Micșorează (-)">−</button>
+          <span id="zoom-label" class="zoom-label mono">100%</span>
+          <button id="btn-zoom-in" class="btn btn-sm" title="Mărește (+)">+</button>
+          <button id="btn-fit" class="btn btn-sm" title="Încadrează tot graful (F)">Potrivește</button>
+          <button id="btn-reset-layout" class="btn btn-sm" title="Resetează pozițiile nodurilor">Reset</button>
+        </div>
+      </div>
+
+      <!-- Node Inspector Sidebar -->
+      <aside id="inspector" class="inspector hidden" aria-label="Detalii nod">
+        <div class="inspector-header">
+          <div class="inspector-title-wrap">
+            <span id="insp-dot" class="status-dot"></span>
+            <div class="inspector-titles">
+              <h2 id="insp-title">—</h2>
+              <div id="insp-sub" class="mono muted small">—</div>
+            </div>
+          </div>
+          <button id="insp-close" class="btn btn-ghost btn-sm" aria-label="Închide detalii">✕</button>
+        </div>
+
+        <div id="insp-badges" class="inspector-badges"></div>
+
+        <div id="insp-actions" class="inspector-actions hidden"></div>
+
+        <div class="inspector-scroll">
+          <p id="insp-desc" class="inspector-desc hidden"></p>
+
+          <section class="inspector-section">
+            <h3>Detalii</h3>
+            <dl id="insp-meta" class="meta-grid"></dl>
+          </section>
+
+          <section class="inspector-section">
+            <h3>Conexiuni de intrare <span id="insp-in-cnt" class="tab-count">0</span></h3>
+            <ul id="insp-in-list" class="conn-list"></ul>
+          </section>
+
+          <section class="inspector-section">
+            <h3>Conexiuni de ieșire <span id="insp-out-cnt" class="tab-count">0</span></h3>
+            <ul id="insp-out-list" class="conn-list"></ul>
+          </section>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Logs Drawer -->
+  <div id="logs-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="logs-drawer" class="drawer hidden" aria-label="Loguri serviciu">
+    <div class="drawer-header">
+      <div>
+        <h2 id="logs-title" class="mono">—</h2>
+        <p class="muted small">Ultimele intrări din journalctl</p>
+      </div>
+      <button id="logs-close" class="btn btn-ghost btn-sm" aria-label="Închide">✕</button>
+    </div>
+
+    <div class="drawer-controls">
+      <select id="logs-lines" aria-label="Număr linii">
+        <option value="50">50 linii</option>
+        <option value="100" selected>100 linii</option>
+        <option value="250">250 linii</option>
+        <option value="500">500 linii</option>
+      </select>
+      <input id="logs-filter" type="search" placeholder="Filtrează în loguri..." />
+      <button id="logs-refresh" class="btn btn-ghost btn-sm">Reîncarcă</button>
+      <button id="logs-copy" class="btn btn-ghost btn-sm">Copiază</button>
+    </div>
+
+    <pre id="logs-content" class="logs-output mono">Se încarcă...</pre>
+  </aside>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="confirm-title">Confirmare acțiune</h3>
+      <p id="confirm-body" class="muted"></p>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="btn btn-ghost">Anulează</button>
+        <button id="confirm-ok" class="btn btn-danger">Confirmă</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/map.js" defer></script>
+</body>
+</html>
