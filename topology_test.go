@@ -33,6 +33,22 @@ func TestTopologyEndpointsAndAuth(t *testing.T) {
 		t.Fatalf("missing strict CSP header on /map: %q", csp)
 	}
 
+	// 2b. /world serves 3D explorer HTML page and embedded Three.js module
+	rr = doJSON(t, h, "GET", "/world", nil, nil, false)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200 for /world, got %d", rr.Code)
+	}
+	if !strings.Contains(rr.Body.String(), "world-canvas") {
+		t.Fatalf("expected world.html content on /world")
+	}
+	if csp := rr.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") {
+		t.Fatalf("missing strict CSP header on /world: %q", csp)
+	}
+	rr = doJSON(t, h, "GET", "/vendor/three.module.min.js", nil, nil, false)
+	if rr.Code != http.StatusOK || rr.Body.Len() < 100000 {
+		t.Fatalf("expected embedded three.module.min.js, got %d (%d bytes)", rr.Code, rr.Body.Len())
+	}
+
 	// 3. Login & fetch authenticated /api/topology
 	rr = doJSON(t, h, "POST", "/api/auth/login", map[string]string{"username": "owner", "password": "SuperSecret123!"}, nil, true)
 	if rr.Code != http.StatusOK {

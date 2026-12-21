@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lume 3D VPS — Service Monitor</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/world.css" />
+</head>
+<body class="world-body">
+  <!-- Login View -->
+  <main id="login-view" class="auth-shell hidden">
+    <section class="auth-card">
+      <div class="auth-header">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <h1>Service Monitor</h1>
+          <p class="muted">Autentifică-te pentru a explora clădirea de servere 3D</p>
+        </div>
+      </div>
+
+      <form id="login-form" autocomplete="on">
+        <label class="field">
+          <span>Utilizator</span>
+          <input id="login-user" name="username" type="text" autocomplete="username" required autofocus />
+        </label>
+        <label class="field">
+          <span>Parolă</span>
+          <input id="login-pass" name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block">Intră în Lumea 3D</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- 3D Explorer View -->
+  <div id="app-view" class="world-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="/" class="brand brand-link" title="Înapoi la panoul principal">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Monitor</span>
+        </a>
+        <nav class="top-nav" aria-label="Navigare">
+          <a href="/" class="nav-pill">Servicii</a>
+          <a href="/map" class="nav-pill">Hartă VPS</a>
+          <a href="/world" class="nav-pill active" aria-current="page">Lume 3D</a>
+          <a href="/docs" class="nav-pill">Documentație</a>
+        </nav>
+        <span id="host-badge" class="pill pill-mono hide-sm">—</span>
+        <span id="demo-badge" class="pill pill-warn hidden">DEMO</span>
+      </div>
+
+      <div class="topbar-right">
+        <div class="world-search-box">
+          <input id="world-search" type="search" placeholder="Teleportare la serviciu... (/)" autocomplete="off" />
+          <div id="search-results" class="search-dropdown hidden" role="listbox"></div>
+        </div>
+        <label class="toggle-chip hide-md" title="Include și alte servicii systemd active de sistem">
+          <input id="chk-system" type="checkbox" />
+          <span>Sistem</span>
+        </label>
+        <button id="btn-camera" class="btn btn-ghost btn-sm" title="Schimbă modul camerei (C)">Cameră: Robot</button>
+        <button id="btn-autorefresh" class="btn btn-ghost btn-sm hide-sm" title="Pornește / oprește actualizarea automată">
+          <span id="autorefresh-dot" class="mini-dot on"></span>
+          <span id="autorefresh-label">Auto 15s</span>
+        </button>
+        <button id="btn-refresh" class="btn btn-ghost btn-sm" title="Reîncarcă topologia (R)">Actualizează</button>
+        <button id="btn-logout" class="btn btn-ghost btn-sm" title="Deconectare">Ieșire</button>
+      </div>
+    </header>
+
+    <div id="world-error" class="alert alert-error world-error hidden" role="alert"></div>
+
+    <!-- Main 3D Stage -->
+    <div id="world-stage" class="world-stage">
+      <canvas id="world-canvas" tabindex="0" aria-label="Explorer 3D low-poly al serviciilor VPS"></canvas>
+
+      <!-- Top-Left HUD: Current Zone + Stats -->
+      <div class="hud-top-left">
+        <div id="zone-pill" class="zone-pill">
+          <span id="zone-dot" class="zone-dot"></span>
+          <span id="zone-name">Hol Principal — Datacenter VPS</span>
+        </div>
+        <div class="hud-stats mono">
+          <span id="stat-racks">— rack-uri</span>
+          <span class="hud-sep">·</span>
+          <span id="stat-cables">— cabluri</span>
+          <span id="stat-failed" class="stat-danger hidden">0 eșuate</span>
+        </div>
+      </div>
+
+      <!-- Bottom-Left HUD: Minimap + Legend -->
+      <aside class="hud-minimap" aria-label="Minimap clădire servere">
+        <div class="minimap-header">
+          <span>RADAR CLĂDIRE</span>
+          <button id="btn-reset-pos" class="minimap-btn" title="Readu robotul la intrare">Reset</button>
+        </div>
+        <canvas id="minimap-canvas" width="196" height="152"></canvas>
+        <div class="minimap-legend">
+          <span><i class="lg-dot lg-active"></i>Activ</span>
+          <span><i class="lg-dot lg-failed"></i>Eșuat</span>
+          <span><i class="lg-dot lg-db"></i>DB</span>
+          <span><i class="lg-dot lg-bot"></i>Robot</span>
+        </div>
+      </aside>
+
+      <!-- Bottom-Center HUD: Proximity Prompt + Controls -->
+      <div class="hud-bottom-center">
+        <button id="interact-prompt" class="interact-prompt hidden" type="button">
+          <kbd>E</kbd>
+          <span id="interact-label">Inspectează rack</span>
+          <span id="interact-sub" class="interact-sub mono"></span>
+        </button>
+
+        <div class="controls-bar">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mișcare</span>
+          <span><kbd>Space</kbd> Salt</span>
+          <span><kbd>Shift</kbd> Sprint</span>
+          <span><kbd>E</kbd> / Click Inspectează</span>
+          <span class="hide-sm"><kbd>Drag</kbd> Rotire</span>
+          <span class="hide-sm"><kbd>C</kbd> Cameră</span>
+        </div>
+      </div>
+
+      <!-- Right-Side Inspector Drawer -->
+      <aside id="world-inspector" class="world-inspector hidden" aria-label="Detalii rack / serviciu">
+        <div class="inspector-head">
+          <div class="inspector-title-wrap">
+            <div class="inspector-badges">
+              <span id="insp-status" class="status-pill">—</span>
+              <span id="insp-kind" class="pill pill-mono">—</span>
+              <span id="insp-tech" class="pill hidden">—</span>
+            </div>
+            <h2 id="insp-title">—</h2>
+            <p id="insp-subtitle" class="muted small mono"></p>
+          </div>
+          <button id="insp-close" class="btn btn-ghost btn-sm" aria-label="Închide">✕</button>
+        </div>
+
+        <div class="inspector-quick">
+          <button id="insp-goto" class="btn btn-primary btn-sm">🤖 Trimite robotul aici</button>
+          <button id="insp-focus" class="btn btn-ghost btn-sm">🎯 Centrează</button>
+        </div>
+
+        <div id="insp-body" class="inspector-body"></div>
+
+        <div id="insp-actions" class="inspector-actions hidden"></div>
+      </aside>
+
+      <!-- Loading Overlay -->
+      <div id="world-loading" class="world-loading">
+        <div class="loading-card">
+          <div class="loading-spinner"></div>
+          <p>Se construiește clădirea de servere 3D...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logs Drawer -->
+  <div id="logs-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="logs-drawer" class="drawer hidden" aria-label="Loguri serviciu">
+    <div class="drawer-header">
+      <div>
+        <h2 id="logs-title" class="mono">—</h2>
+        <p class="muted small">Ultimele intrări din journalctl</p>
+      </div>
+      <button id="logs-close" class="btn btn-ghost btn-sm" aria-label="Închide">✕</button>
+    </div>
+
+    <div class="drawer-controls">
+      <select id="logs-lines" aria-label="Număr linii">
+        <option value="50">50 linii</option>
+        <option value="100" selected>100 linii</option>
+        <option value="250">250 linii</option>
+        <option value="500">500 linii</option>
+      </select>
+      <input id="logs-filter" type="search" placeholder="Filtrează în loguri..." />
+      <button id="logs-refresh" class="btn btn-ghost btn-sm">Reîncarcă</button>
+      <button id="logs-copy" class="btn btn-ghost btn-sm">Copiază</button>
+    </div>
+
+    <pre id="logs-content" class="logs-output mono">Se încarcă...</pre>
+  </aside>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="confirm-title">Confirmare acțiune</h3>
+      <p id="confirm-body" class="muted"></p>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="btn btn-ghost">Anulează</button>
+        <button id="confirm-ok" class="btn btn-danger">Confirmă</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/world.js"></script>
+</body>
+</html>

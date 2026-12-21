@@ -159,6 +159,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/services/{unit}/label", a.requireAuth(a.requireCSRF(a.handleServiceLabel)))
 
 	mux.HandleFunc("GET /map", a.handleMapPage)
+	mux.HandleFunc("GET /world", a.handleWorldPage)
 	mux.HandleFunc("GET /docs", a.handleDocsPage)
 
 	fileServer := http.FileServer(http.FS(a.webFS))
@@ -351,6 +352,16 @@ func (a *App) handleMapPage(w http.ResponseWriter, r *http.Request) {
 	data, err := fs.ReadFile(a.webFS, "map.html")
 	if err != nil {
 		http.Error(w, "pagina hărții nu a fost găsită", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(data)
+}
+
+func (a *App) handleWorldPage(w http.ResponseWriter, r *http.Request) {
+	data, err := fs.ReadFile(a.webFS, "world.html")
+	if err != nil {
+		http.Error(w, "pagina lumii 3D nu a fost găsită", http.StatusNotFound)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
